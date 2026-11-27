@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "daily-overview": {
+      "type": "http",
+      "url": "http://localhost:60714/mcp"
+    }
+  }
+}

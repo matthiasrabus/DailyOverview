@@ -1,0 +1,99 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject HomeViewModel Vm
+
+<PageTitle>@(Vm.FetchedDate.HasValue ? $"Daily Activity – {Vm.FetchedDate:yyyy-MM-dd}" : "Daily Activity")</PageTitle>
+
+<!-- ─── Toolbar ──────────────────────────────────────────────────────────── -->
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+    <label class="fw-semibold mb-0">📅 Date:</label>
+    <input type="date"
+           class="form-control w-auto"
+           @bind="Vm.SelectedDate"
+           @bind:format="yyyy-MM-dd" />
+    <button class="btn btn-primary px-4" @onclick="() => Vm.FetchAsync()" disabled="@Vm.IsFetching">
+        @if (Vm.IsFetching)
+        {
+            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            <span>Fetching…</span>
+        }
+        else
+        {
+            <span>🔍 Fetch Activity</span>
+        }
+    </button>
+    @if (Vm.CanForceRefresh)
+    {
+        <button class="btn btn-outline-secondary px-4" @onclick="() => Vm.FetchAsync(true)">🔄 Neu von API laden</button>
+    }
+    @if (Vm.IsFetching)
+    {
+        <button class="btn btn-danger px-4 fw-semibold shadow-sm" @onclick="Vm.Cancel">Cancel</button>
+    }
+</div>
+
+<!-- ─── Auth error ───────────────────────────────────────────────────────── -->
+@if (Vm.AuthError != null)
+{
+    <div class="alert alert-danger alert-dismissible" role="alert">
+        <strong>Authentication error:</strong> @Vm.AuthError
+        <button type="button" class="btn-close" @onclick="Vm.DismissAuthError"></button>
+    </div>
+}
+
+<!-- ─── Activity (visible as soon as fetching starts) ───────────────────── -->
+@if (Vm.HasFetched)
+{
+    <h4 class="mb-3 text-secondary">
+        📆 @Vm.SelectedDate.ToString("dddd, dd. MMMM yyyy")
+    </h4>
+
+    <SummaryCards Messages="@Vm.Messages.Items" LoadingMessages="@Vm.Messages.IsLoading"
+                  Events="@Vm.Events.Items"     LoadingEvents="@Vm.Events.IsLoading"
+                  Emails="@Vm.Emails.Items"     LoadingEmails="@Vm.Emails.IsLoading"
+                  Commits="@Vm.Commits.Items"   LoadingCommits="@Vm.Commits.IsLoading"
+                  WorkItems="@Vm.WorkItems.Items" LoadingWorkItems="@Vm.WorkItems.IsLoading"
+                  Tasks="@Vm.Todo.Items"        LoadingTasks="@Vm.Todo.IsLoading" />
+
+    @if (Vm.Config.EnableMessages)  { <MessagesSection  Items="@Vm.Messages.Items"  IsLoading="@Vm.Messages.IsLoading"  Error="@Vm.Messages.Error" /> }
+    @if (Vm.Config.EnableEvents)    { <EventsSection    Items="@Vm.Events.Items"    IsLoading="@Vm.Events.IsLoading"    Error="@Vm.Events.Error" /> }
+    @if (Vm.Config.EnableEmails)    { <EmailSection     Items="@Vm.Emails.Items"    IsLoading="@Vm.Emails.IsLoading"    Error="@Vm.Emails.Error" /> }
+    @if (Vm.Config.EnableCommits)   { <CommitsSection   Items="@Vm.Commits.Items"   IsLoading="@Vm.Commits.IsLoading"   Error="@Vm.Commits.Error" /> }
+    @if (Vm.Config.EnableWorkItems) { <WorkItemsSection Items="@Vm.WorkItems.Items" IsLoading="@Vm.WorkItems.IsLoading" Error="@Vm.WorkItems.Error" /> }
+    @if (Vm.Config.EnableTodo)      { <TodoSection      Items="@Vm.Todo.Items"      IsLoading="@Vm.Todo.IsLoading"      Error="@Vm.Todo.Error" /> }
+}
+else
+{
+    <div class="text-center text-muted py-5">
+        <div class="fs-1 mb-3">📊</div>
+        <p class="fs-5">Select a date and click <strong>Fetch Activity</strong> to load your daily summary.</p>
+    </div>
+}
+
+<!-- ─── Warnings ─────────────────────────────────────────────────────────── -->
+@if (Vm.Config.ShowWarnings && Vm.Warnings.Count > 0)
+{
+    <div class="alert alert-warning alert-dismissible" role="alert">
+        <strong>⚠️ @Vm.Warnings.Count Warning(s):</strong>
+        <ul class="mb-0 mt-1">
+            @foreach (var warning in Vm.Warnings.ToList())
+            {
+                <li class="small">@warning</li>
+            }
+        </ul>
+        <button type="button" class="btn-close" @onclick="Vm.ClearWarnings"></button>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Vm.Changed += OnVmChanged;
+
+    private void OnVmChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Vm.Changed -= OnVmChanged;
+        Vm.Cancel();
+    }
+}

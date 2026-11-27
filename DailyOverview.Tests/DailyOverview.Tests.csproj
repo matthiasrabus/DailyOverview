@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>DailyOverview.Tests</AssemblyName>
+    <RootNamespace>DailyOverview.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="NSubstitute" Version="5.3.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DailyOverview.Core\DailyOverview.Core.csproj" />
+    <ProjectReference Include="..\DailyOverview.Infrastructure\DailyOverview.Infrastructure.csproj" />
+    <ProjectReference Include="..\TeamsMessageFetcher\TeamsMessageFetcher.csproj" />
+    <ProjectReference Include="..\DailyOverview.McpServer\DailyOverview.McpServer.csproj" />
+  </ItemGroup>
+
+</Project>

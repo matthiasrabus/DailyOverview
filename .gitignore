@@ -29,6 +29,8 @@ appsettings*.json
 
 # ASP.NET Core
 **/launchSettings.json
+!DailyOverview.McpServer/Properties/launchSettings.json
+!TeamsMessageFetcher/Properties/launchSettings.json
 
 # Environment-specific app settings (keep appsettings.json, ignore overrides with secrets)
 appsettings.Development.json
@@ -37,6 +39,11 @@ appsettings.Production.json
 
 # Claude Code
 .claude/
+
+# Local cache database
+*.db
+*.db-wal
+*.db-shm
 
 # OS
 .DS_Store
