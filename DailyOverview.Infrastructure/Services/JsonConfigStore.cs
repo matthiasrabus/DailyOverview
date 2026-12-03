@@ -9,14 +9,16 @@ public class JsonConfigStore : IConfigStore
     private readonly string _settingsPath;
     private readonly Func<string, string?> _prompt;
     private readonly ISecretStore? _secrets;
+    private readonly bool _useEnvironmentVariables;
 
     private const string DevOpsPatKey = "DevOpsPat";
 
-    public JsonConfigStore(string? settingsPath = null, Func<string, string?>? prompt = null, ISecretStore? secrets = null)
+    public JsonConfigStore(string? settingsPath = null, Func<string, string?>? prompt = null, ISecretStore? secrets = null, bool useEnvironmentVariables = true)
     {
         _secrets      = secrets;
         _settingsPath = settingsPath ?? Path.Combine(AppContext.BaseDirectory, "appsettings.json");
         _prompt       = prompt ?? (label => { Console.Write(label); return Console.ReadLine(); });
+        _useEnvironmentVariables = useEnvironmentVariables;
     }
 
     public void Save(AppConfig config)
@@ -49,11 +51,11 @@ public class JsonConfigStore : IConfigStore
 
     public AppConfig Load()
     {
-        var tenantId  = Environment.GetEnvironmentVariable("TEAMS_TENANT_ID");
-        var clientId  = Environment.GetEnvironmentVariable("TEAMS_CLIENT_ID");
+        var tenantId  = _useEnvironmentVariables ? Environment.GetEnvironmentVariable("TEAMS_TENANT_ID") : null;
+        var clientId  = _useEnvironmentVariables ? Environment.GetEnvironmentVariable("TEAMS_CLIENT_ID") : null;
         string? devOpsOrg = null;
         string? devOpsPat = null;
-        string? todoListName = Environment.GetEnvironmentVariable("TEAMS_TODO_LIST");
+        string? todoListName = _useEnvironmentVariables ? Environment.GetEnvironmentVariable("TEAMS_TODO_LIST") : null;
         AppSettings? settings = null;
 
         if (File.Exists(_settingsPath))
@@ -90,7 +92,7 @@ public class JsonConfigStore : IConfigStore
             clientId = _prompt("Enter your Azure AD Client ID (App Registration): ")?.Trim();
 
         if (string.IsNullOrEmpty(tenantId) || string.IsNullOrEmpty(clientId))
-            throw new InvalidOperationException("TenantId and ClientId are required.");
+            throw new InvalidOperationException("TenantId and ClientId are required. Start the web app to configure them, or set TEAMS_TENANT_ID and TEAMS_CLIENT_ID.");
 
         return new AppConfig
         {
@@ -112,7 +114,7 @@ public class JsonConfigStore : IConfigStore
         };
     }
 
-    private void RemovePlaintextPat()
+    public void RemovePlaintextPat()
     {
         if (JsonNode.Parse(File.ReadAllText(_settingsPath)) is JsonObject obj && obj.Remove("DevOpsPat"))
             File.WriteAllText(_settingsPath, obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));

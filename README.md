@@ -40,7 +40,7 @@ TeamsMessageFetcher/
 ├── App.razor                       # HTML shell (Bootstrap, favicon)
 ├── Routes.razor                    # Blazor router
 ├── _Imports.razor                  # Global @using directives
-├── appsettings.json                # TenantId, ClientId, DevOps config
+├── appsettings.json                # ASP.NET configuration / legacy import
 │
 ├── Configuration/
 │   └── AppConfig.cs                # Reads config from appsettings / env vars
@@ -130,19 +130,9 @@ Click **Grant admin consent** (requires an admin, or request consent from yours)
 
 ## Step 2 — Configure the App
 
-Edit `appsettings.json` with your IDs:
+Both applications use the same per-user data directory: `%LOCALAPPDATA%\DailyOverview` on Windows (the platform's local application data directory on other systems). Settings and cached activity are stored in `dailyoverview.db`, and encryption keys in its `keys` subdirectory. To use a different directory, set `DailyOverview__DataDirectory` to the same absolute path for **both** processes.
 
-```json
-{
-  "TenantId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-  "ClientId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-
-  "DevOpsOrganization": "your-org-name",
-  "DevOpsPat": "your-personal-access-token",
-
-  "TodoListName": "Tasks"
-}
-```
+On the first start, the web app prompts for the tenant and client IDs and saves them. Configure the remaining settings in the web app's Settings page. The MCP server is non-interactive: start the web app first, or provide both IDs through environment variables as described below.
 
 | Key | Required | Description |
 |---|---|---|
@@ -152,7 +142,7 @@ Edit `appsettings.json` with your IDs:
 | `DevOpsPat` | ⬜ Optional | A PAT with **Code (read)** scope. Commits are skipped if absent. |
 | `TodoListName` | ⬜ Optional | Name of the Microsoft To Do list to read tasks from. Defaults to `Tasks`. |
 
-You can also use environment variables instead of `appsettings.json`:
+You can also override the IDs using environment variables (and `TEAMS_TODO_LIST` for the To Do list name):
 
 ```bash
 # Windows
@@ -169,7 +159,13 @@ export TEAMS_CLIENT_ID="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 1. Go to `https://dev.azure.com/{your-org}` → top-right user icon → **Personal access tokens**
 2. Click **New Token**
 3. Set **Scopes** → **Code** → **Read**
-4. Copy the generated token into `appsettings.json`
+4. Enter the token in the web app's Settings page. The PAT is stored encrypted in SQLite using ASP.NET Core Data Protection. On Windows the keys are additionally protected by DPAPI for the current user. On other platforms, protect the key directory with appropriate filesystem permissions.
+
+### Upgrading from the previous version
+
+Stop both old applications before upgrading. On first start, the application imports the previous web build's `appsettings.json`, SQLite database and key files into the shared directory; when started from this repository, the web output for the same build configuration is preferred. Otherwise the starting application's output directory is used. An explicit `DailyOverview__DataDirectory` uses that directory's existing data instead of searching other locations. Existing shared databases are never overwritten; if a database already exists, old cache data remains in the old database and a warning is printed.
+
+The legacy JSON's plaintext PAT, if present, is removed only after it has been stored encrypted. Other copies (for example the project source `appsettings.json`, other build directories, and backups) are not modified; inspect and remove any plaintext tokens there separately. Legacy databases and keys are retained. For backups, include both `dailyoverview.db` and `keys`, and remember that Windows DPAPI keys normally require the original user profile to decrypt. Settings changed in one application take effect in the other after restart.
 
 ---
 
@@ -180,7 +176,7 @@ export TEAMS_CLIENT_ID="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 dotnet restore
 
 # Start the web server
-dotnet run
+dotnet run --project TeamsMessageFetcher
 ```
 
 Then open your browser at **`https://localhost:5001`** (or `http://localhost:5000`).
@@ -195,7 +191,7 @@ The standalone `DailyOverview.McpServer` exposes tools over Streamable HTTP at `
 dotnet run --project DailyOverview.McpServer
 ```
 
-Set `DailyOverview__DataDirectory` to the web app's output directory (for example, `TeamsMessageFetcher\bin\Debug\net10.0`) to share its `appsettings.json`, secrets, and SQLite database. Without a shared config file, provide `TEAMS_TENANT_ID` and `TEAMS_CLIENT_ID` as environment variables or configure them in the MCP server's own `appsettings.json`; both are required at startup. Set `Mcp__ApiKey` to require an API key, then provide it using `X-Api-Key` or the `Authorization` header.
+No path is needed when both applications run as the same user. Initialize the shared settings with the web app, or set `TEAMS_TENANT_ID` and `TEAMS_CLIENT_ID` before first startup. Set `Mcp__ApiKey` to require an API key, then provide it using `X-Api-Key` or the `Authorization` header.
 
 The repository `.mcp.json` registers this local HTTP endpoint; start the server before connecting.
 

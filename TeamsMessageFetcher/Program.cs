@@ -9,10 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
 	.AddInteractiveServerComponents();
 
-var dbPath = Path.Combine(AppContext.BaseDirectory, "dailyoverview.db");
-var secretStore = SqliteSecretStore.Create(dbPath, Path.Combine(AppContext.BaseDirectory, "keys"));
-var configStore = new JsonConfigStore(secrets: secretStore);
-var config = configStore.Load();
+var (dataDir, configStore, config) = ApplicationData.Open(builder.Configuration["DailyOverview:DataDirectory"], AppContext.BaseDirectory);
+var dbPath = Path.Combine(dataDir, "dailyoverview.db");
 builder.Services.AddSingleton<IConfigStore>(configStore);
 builder.Services.AddSingleton(config);
 
@@ -22,7 +20,7 @@ builder.Logging.AddFilter((_, level) => level >= config.MinLogLevel);
 builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
 builder.Logging.AddFilter("System", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Information);
-builder.Logging.AddProvider(new FileLoggerProvider(Path.Combine(AppContext.BaseDirectory, "logs")));
+builder.Logging.AddProvider(new FileLoggerProvider(Path.Combine(dataDir, "logs")));
 
 builder.Services.AddInfrastructure(config, dbPath);
 builder.Services.AddScoped<HomeViewModel>();

@@ -8,16 +8,9 @@ using TeamsMessageFetcher.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Settings, secrets and cache live in one directory; point it to the TeamsMessageFetcher output
-// folder (DailyOverview:DataDirectory) to share configuration with the Blazor app.
-var dataDir = builder.Configuration["DailyOverview:DataDirectory"];
-if (string.IsNullOrWhiteSpace(dataDir)) dataDir = AppContext.BaseDirectory;
-Directory.CreateDirectory(dataDir);
-
+var (dataDir, configStore, config) = ApplicationData.Open(
+    builder.Configuration["DailyOverview:DataDirectory"], AppContext.BaseDirectory, prompt: _ => null);
 var dbPath = Path.Combine(dataDir, "dailyoverview.db");
-var secretStore = SqliteSecretStore.Create(dbPath, Path.Combine(dataDir, "keys"));
-var configStore = new JsonConfigStore(Path.Combine(dataDir, "appsettings.json"), prompt: _ => null, secrets: secretStore);
-var config = configStore.Load();
 
 builder.Services.AddSingleton<IConfigStore>(configStore);
 builder.Services.AddSingleton(config);

@@ -13,7 +13,7 @@ public class SqliteSecretStore : ISecretStore
 
     public SqliteSecretStore(string databasePath, IDataProtectionProvider provider)
     {
-        _connectionString = $"Data Source={databasePath};Pooling=False";
+        _connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString();
         _protector = provider.CreateProtector(Purpose);
         EnsureTable();
     }
@@ -34,7 +34,13 @@ public class SqliteSecretStore : ISecretStore
     public string? Get(string key)
     {
         using var connection = Open();
+        return Get(connection, null, key);
+    }
+
+    internal string? Get(SqliteConnection connection, SqliteTransaction? transaction, string key)
+    {
         using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = "SELECT EncryptedValue FROM Secrets WHERE Key = $key";
         cmd.Parameters.AddWithValue("$key", key);
         return cmd.ExecuteScalar() is string encrypted ? _protector.Unprotect(encrypted) : null;
@@ -43,7 +49,13 @@ public class SqliteSecretStore : ISecretStore
     public void Set(string key, string? value)
     {
         using var connection = Open();
+        Set(connection, null, key, value);
+    }
+
+    internal void Set(SqliteConnection connection, SqliteTransaction? transaction, string key, string? value)
+    {
         using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
         if (string.IsNullOrEmpty(value))
         {
             cmd.CommandText = "DELETE FROM Secrets WHERE Key = $key";
